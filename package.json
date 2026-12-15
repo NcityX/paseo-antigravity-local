@@ -1,0 +1,35 @@
+{
+  "name": "paseo-antigravity-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Google Antigravity CLI (agy) as a Paseo provider over the official agy ACP mode, with per-model thinking, permission approvals and a quota usage view.",
+  "license": "Apache-2.0",
+  "author": "NcityX",
+  "repository": "https://github.com/NcityX/paseo-antigravity-local",
+  "homepage": "https://github.com/NcityX/paseo-antigravity-local#readme",
+  "bugs": "https://github.com/NcityX/paseo-antigravity-local/issues",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.14.0",
+    "@types/node": "^22.20.3",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod": "^4.4.3"
+  },
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "README.md",
+    "NOTICE",
+    "LICENSE",
+    "icon.svg",
+    "index.server.ts",
+    "server/**/*.ts",
+    "!server/**/*.test.ts",
+    "tools/acp-login.mjs"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "id": "antigravity-local",
+  "name": "Antigravity Local",
+  "description": "Google Antigravity CLI in Paseo with official agy ACP, model-specific thinking, and permission approvals.",
+  "requirements": { "paseo": ">=0.14.0" }
+}

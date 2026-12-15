@@ -1,0 +1,16 @@
+Antigravity Local Paseo plugin (paseo-antigravity-local)
+Copyright (c) 2026 NcityX
+
+Portions of server/provider.ts and server/internal/{catalog,process,prompt,session,signals,
+timeline,wire}.ts and icon.svg are derived from the Paseo project, plugins/antigravity-provider,
+https://github.com/getpaseo/paseo at commit 8018231a00a6b45ed6cda1856f954ba14b4824c0,
+Copyright (c) 2025-present Mohamed Boudra, licensed under the Apache License, Version 2.0
+(see LICENSE). Modified files carry a header describing the local changes.
+
+All other files, and the modifications to the derived files, are Copyright (c) 2026 NcityX and
+are licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This is an unofficial, independent plugin. It is not affiliated with, endorsed by or sponsored by
+the Paseo project or Google LLC. Antigravity, agy and the Antigravity ACP server are Google
+products. This plugin neither ships nor modifies Google's binaries; it launches the ones
+installed on the host.

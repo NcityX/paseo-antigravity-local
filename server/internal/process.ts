@@ -213,6 +213,8 @@ export function probe(options: ProbeOptions): Promise<string> {
       stdio: "pipe",
       detached: process.platform !== "win32",
     });
+    // Discovery and background usage checks never answer interactive prompts.
+    child.stdin.end();
     let stdout = "";
     let stderr = "";
     const deadline = setTimeout(() => {

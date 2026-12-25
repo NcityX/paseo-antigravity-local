@@ -29,17 +29,30 @@ Unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that runs Google's 
   interface. Startup includes ACP initialization and model discovery; the runtime is reused
   within each open conversation.
 - **Quota view.** Paseo's **Usage** view gets a **Google Antigravity** source with model-group
-  quotas and reset times, also available through `paseo usage ls`. The host runs the CLI's
-  read-only `/quota` slash command (`agy -p /quota --output-format json`) in a temporary
-  directory. That command reports quota only: it runs no model turn (`num_turns` is 0, which the
-  plugin checks), so it is not headless inference. Conversations always go through `agy acp`.
+  quotas and reset times, also available through `paseo usage ls`. The plugin warms an
+  in-memory cache for each account at startup and refreshes it in the background about once
+  a minute. Usage returns the last report immediately, or a refreshing notice on a cold start.
+  The primary check is `agy usage --json`. Only an explicit unsupported usage command error
+  triggers `agy -p /quota --output-format json --print-timeout 12s --log-file <log>` on older
+  releases. The fallback requires a zero-turn usage report.
+- **Session instructions.** On open or resume, the plugin prepends Paseo's optional
+  `config.systemPrompt` to the first regular ACP message. Commands do not consume it.
+  This is visible conversation content and may be saved in history. Keep secrets out of it.
+
+### Optional ACP settings
+
+Open the plugin's **Settings** tab and select **ACP** to change these two switches. Both default to `false` and apply on the next
+connection. Explicit flags in custom launch arguments take precedence.
+
+| Setting | CLI flag | Effect |
+| --- | --- | --- |
+| `processPerSession` | `--process-per-session` | Run each ACP session in a separate worker process. Requires agy 1.6.4 or later. |
+| `sandbox` | `--sandbox` | Enable Antigravity terminal sandbox restrictions. |
 
 ### Data the plugin reads
 
-- The quota check passes `--log-file` to `agy`, reads the Google account email that `agy`
-  writes there when it applies its sign-in, and shows that email as the **Account** detail in
-  the Usage view. The log lives in a private temp directory that is deleted right after the
-  check. Tokens are not in that log and are never read.
+- Only the legacy quota check reads the signed-in email from a temporary CLI log for the
+  **Account** detail. It deletes the private temporary directory after the check.
 - Model discovery runs `agy models` and `agy --version`. Nothing is sent anywhere by the plugin
   itself; all network traffic is made by `agy`.
 
@@ -78,6 +91,7 @@ run the real binaries or contact Google.
 
 ### Source layout
 
+- `index.client.tsx` and `settings.ts`: the ACP settings screen and shared schema.
 - `index.server.ts`: registers the agy ACP provider(s) and the Usage source.
 - `server/agy-acp-provider.ts`, `server/usage.ts`, `server/accounts.ts`: the active provider,
   the quota source and the extra-account discovery.

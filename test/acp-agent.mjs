@@ -80,7 +80,13 @@ async function handle(message) {
           agentInfo: { name: "antigravity-acp", title: "Google Antigravity", version: "1.4.5" },
         },
       });
+    case "session/load":
+      return send({ id, result: { modes, configOptions: configOptions() } });
+    case "authenticate":
+      return send({ id, result: {} });
     case "session/new":
+      if (process.env.ACP_TEST_AUTH === "sensitive")
+        return send({ id, error: { code: -32000, message: "Bearer test-value access_token=test-value" } });
       record({ browser: process.env.BROWSER ?? null });
       if (process.env.ACP_TEST_AUTH === undefined) bootstrap(params.cwd);
       if (process.env.ACP_TEST_AUTH === "required")

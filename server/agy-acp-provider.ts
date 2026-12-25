@@ -1,3 +1,5 @@
+import type { AcpOptions } from "../settings.js";
+import { systemPromptBridge } from "./system-prompt-bridge.js";
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderCatalog, ProviderLaunch, ProviderRegistration } from "@getpaseo/plugin/server/provider";
 import { annotateModes, guardConnection, nativeEditCard } from "./acp-provider.js";
@@ -37,7 +39,21 @@ export function isPermissionBypass(arg: string): boolean {
   return /^--?dangerously[-_]skip[-_]permissions(?:=|$)/.test(arg);
 }
 
-export function createAgyAcpProvider(command = defaultCommand(), account: AgyAccount = DEFAULT_ACCOUNT): ProviderRegistration {
+export function acpArgs(args: readonly string[], flags: AcpOptions): string[] {
+  const result = [...args];
+  for (const [name, enabled] of [["process-per-session", flags.processPerSession], ["sandbox", flags.sandbox]] as const) {
+    if (!enabled || args.some(arg => arg.startsWith("-") && arg.split("=")[0].replace(/^--?/, "").replaceAll("_", "-") === name)) continue;
+    const end = result.indexOf("--");
+    result.splice(end < 0 ? result.length : end, 0, "--" + name);
+  }
+  return result;
+}
+
+export function createAgyAcpProvider(
+  command = defaultCommand(),
+  account: AgyAccount = DEFAULT_ACCOUNT,
+  readFlags?: () => Promise<AcpOptions>,
+): ProviderRegistration {
   const registration = runAcpProvider({
     id: providerId(account),
     label: account.name ? `Antigravity Local (agy ACP, ${account.name})` : "Antigravity Local (agy ACP)",
@@ -74,7 +90,8 @@ export function createAgyAcpProvider(command = defaultCommand(), account: AgyAcc
       return { available: false, diagnostic: "Install Antigravity CLI 1.5.13 or later and sign in with agy." };
     },
     async connect(request) {
-      const launch = forAccount(request.launch ?? defaultLaunch());
+      const base = forAccount(request.launch ?? defaultLaunch());
+      const launch = readFlags ? { ...base, args: acpArgs(base.args, await readFlags()) } : base;
       if (unsafeLaunch(launch)) throw new Error("Permission bypass is disabled for Antigravity Local (agy ACP).");
       if (!request.capabilities.includes("permission")) {
         throw new Error("Antigravity Local (agy ACP) requires a Paseo host that can display permission requests.");
@@ -85,7 +102,7 @@ export function createAgyAcpProvider(command = defaultCommand(), account: AgyAcc
           let listed: ListedModel[] = [];
           // Only enrich from a CLI invocation in the same environment. Custom ACP flags may
           // select a different data directory or identity than plain `agy models`.
-          if (launch.args.every((arg) => arg === "acp" || arg === "--stdio" || arg === "--disable-telemetry")) {
+          if (base.args.every((arg) => arg === "acp" || arg === "--stdio" || arg === "--disable-telemetry")) {
             try {
               listed = parseModels(await probe({ launch: { ...launch, args: [] }, args: ["models"], cwd, timeoutMs: 8_000 }));
             } catch {
@@ -95,9 +112,11 @@ export function createAgyAcpProvider(command = defaultCommand(), account: AgyAcc
           return withModelThinking(catalog, listed);
         },
       });
+      const bridge = systemPromptBridge();
       return {
         ...connection,
-        send(input) {
+        send(message) {
+          const input = bridge(message);
           if (input.type === "session.open") {
             const settings = { ...input.config.settings };
             // ACP advertises mode twice; the standard mode picker is authoritative.

@@ -17,10 +17,17 @@ You can switch to Accept edits, Auto or Plan, which keep their Antigravity meani
 planning mode, not a read-only sandbox. The provider refuses to start with the CLI's
 permission bypass flag.
 
-The Usage view gains a Google Antigravity entry with model-group quotas and reset times. To
-build it, the host runs the CLI's read-only quota command and reads the signed-in account email
-from a temporary CLI log, which it shows as the account detail and then deletes. The plugin does
-not read tokens and sends nothing itself; all network traffic comes from the CLI.
+The Usage view shows cached model quotas and reset times while the host refreshes them in the
+background with `agy usage --json`. Older versions that lack this command use the read-only
+`/quota` command. Only that fallback reads the account email from a temporary CLI log for
+display and deletes the log afterwards.
+
+If Paseo supplies a system prompt, the plugin includes it in the first regular message after
+opening or resuming a conversation. It can appear in conversation history.
+
+Two host settings are off by default. Enable `processPerSession` to run each session in its
+own worker process with CLI 1.6.4 or later. Enable `sandbox` to restrict terminal commands
+with Antigravity's sandbox.
 
 For advanced setups, each folder under `~/.agy-accounts/` that holds a separate CLI sign-in
 becomes an extra provider and Usage entry. Preparing those folders is up to you.

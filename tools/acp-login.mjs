@@ -104,7 +104,7 @@ function startServer({ quiet }) {
 }
 
 const initializeParams = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } };
-const errorText = (response) => response.error?.data?.message || response.error?.message || "unknown error";
+// Server errors can contain credentials. Only forward fixed, local diagnostics.
 
 async function checkState() {
   const instance = startServer({ quiet: true });
@@ -119,7 +119,7 @@ async function checkState() {
     if (outcome === "login")
       return { code: 3, text: `Not signed in: auth.type ${auth ?? "?"} is selected but credentials are missing; the server's login flow was stopped.` };
     if (outcome.error)
-      return { code: 3, text: `Not signed in: ${errorText(outcome).split(".")[0]}.` };
+      return { code: 3, text: "Not signed in: the server rejected the session." };
     return { code: 0, text: "Signed in: a session can start." };
   } finally {
     await instance.stop();
@@ -131,7 +131,7 @@ function rememberAuthType() {
   if (existsSync(settingsPath))
     return `not changed; add auth.type = "oauth-personal" to ${settingsPath} if sessions still ask for authentication`;
   mkdirSync(path.dirname(settingsPath), { recursive: true });
-  writeFileSync(settingsPath, `${JSON.stringify({ auth: { type: "oauth-personal" } }, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(settingsPath, `${JSON.stringify({ auth: { type: "oauth-personal" } }, null, 2)}\n`, { mode: 0o600, flag: "wx" });
   return `created ${settingsPath} with only auth.type = "oauth-personal"`;
 }
 
@@ -145,11 +145,11 @@ async function signIn() {
     if (selectedAuthType()) {
       // With a selected method the server runs its consent flow inside session/new.
       const session = await instance.call("session/new", { cwd: instance.cwd, mcpServers: [] }, CONSENT_TIMEOUT_MS);
-      if (session.error) return { code: 4, text: `Sign-in did not finish: ${errorText(session)}` };
+      if (session.error) return { code: 4, text: "Sign-in did not finish: session rejected." };
       return { code: 0, text: "Signed in. Verified: a session can start." };
     }
     const auth = await instance.call("authenticate", { methodId: "oauth-personal" }, CONSENT_TIMEOUT_MS);
-    if (auth.error) return { code: 4, text: `Sign-in did not finish: ${errorText(auth)}` };
+    if (auth.error) return { code: 4, text: "Sign-in did not finish: authentication rejected." };
     console.log(`Signed in. Settings: ${rememberAuthType()}.`);
   } finally {
     await instance.stop();
@@ -164,8 +164,8 @@ async function signIn() {
 let result = { code: 1, text: "Login helper failed" };
 try {
   result = check ? await checkState() : await signIn();
-} catch (error) {
-  result = { code: 1, text: `Login helper failed: ${error instanceof Error ? error.message : String(error)}` };
+} catch {
+  result = { code: 1, text: "Login helper failed. Check server and settings access." };
 }
 (result.code === 0 ? console.log : console.error)(result.text);
 process.exit(result.code);

@@ -456,6 +456,23 @@ describe("login helper --check", () => {
     return { ...result, seconds: (Date.now() - started) / 1000, calls };
   }
 
+  it("withholds credentials in server failures", async () => {
+    const result = await check("sensitive", null);
+    expect(result.code).toBe(3);
+    expect(result.output).not.toContain("test-value");
+  });
+
+  it("never creates a settings file through a dangling symlink", async () => {
+    const home = await directory();
+    const target = path.join(home, "target");
+    await mkdir(path.join(home, "antigravity-acp"));
+    await symlink(target, path.join(home, "antigravity-acp", "settings.json"));
+    await new Promise<void>(resolve => execFile(process.execPath, [helper], {
+      env: { ...process.env, AGY_ACP_SERVER: fake, GEMINI_HOME: home, ACP_TEST_AUTH: "required", ACP_TEST_LOG: path.join(home, "log") },
+    }, () => resolve()));
+    expect(existsSync(target)).toBe(false);
+  });
+
   it("reports a missing auth method without starting sign-in", async () => {
     const result = await check("required", null);
     expect(result.code).toBe(3);

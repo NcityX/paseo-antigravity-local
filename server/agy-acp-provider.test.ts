@@ -53,7 +53,7 @@ it("recognizes every spelling of the permission bypass flag", async () => {
   await expect(provider.connect({ versions: [1], capabilities: PROVIDER_CAPABILITIES, launch })).rejects.toThrow(/Permission bypass/);
 });
 
-it("sets Default before readiness and delivers a denial to the agent", async () => {
+it.each([false, true])("bridges instructions and delivers a denial (resume %s)", async resume => {
   const cwd = await mkdtemp(path.join(os.tmpdir(), "agy-acp-mode-"));
   const log = path.join(cwd, "requests.ndjson");
   const fake = fileURLToPath(new URL("../test/acp-agent.mjs", import.meta.url));
@@ -69,7 +69,8 @@ it("sets Default before readiness and delivers a denial to the agent", async () 
       const off = connection.onEvent((event) => events.push(event));
       await connection.send({
         type: "session.open", requestId: "open", sessionId: "s", history: "skip",
-        config: { cwd, env: {}, settings: { mode: "yolo" }, mcpServers: {}, persist: false },
+        persistence: resume ? { version: 1, data: { sessionId: "acp-1" } } : undefined,
+        config: { cwd, systemPrompt: "Use metric units.", env: {}, settings: { mode: "yolo" }, mcpServers: {}, persist: false },
       });
       await expect.poll(() => events.find((event) => event.type === "session.ready")).toBeTruthy();
       expect((await readFile(log, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line))
@@ -83,6 +84,8 @@ it("sets Default before readiness and delivers a denial to the agent", async () 
       });
       const findPermission = () => events.find((event) => event.type === "session.permission");
       await expect.poll(findPermission).toBeTruthy();
+      const rows = (await readFile(log, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+      expect(rows.find(row => row.method === "session/prompt").params.prompt.map((part: { text: string }) => part.text).join(" ")).toMatch(/Use metric units[.][\s\S]*Run test/);
       const permission = findPermission();
       if (!permission) throw new Error("No permission request");
       await connection.send({ type: "session.permission", sessionId: "s", permissionId: permission.request.id, response: { behavior: "deny" } });
@@ -94,4 +97,26 @@ it("sets Default before readiness and delivers a denial to the agent", async () 
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+});
+
+it("preserves commands and forwards context once only to its own session", async () => {
+  const { systemPromptBridge } = await import("./system-prompt-bridge.js");
+  const bridge = systemPromptBridge();
+  bridge({
+    type: "session.open", requestId: "open", sessionId: "one", history: "skip",
+    config: { cwd: "/", env: {}, settings: {}, mcpServers: {}, persist: false, systemPrompt: "Brief replies." },
+  });
+  const command = {
+    type: "session.prompt", sessionId: "one",
+    prompt: { clientMessageId: "cmd", delivery: "auto", input: { type: "command", name: "help", arguments: "" } },
+  } as const;
+  expect(bridge(command)).toBe(command);
+  const message = {
+    ...command,
+    prompt: { ...command.prompt, input: { type: "message" as const, content: [{ type: "text" as const, text: "Hello" }] } },
+  };
+  const other = { ...message, sessionId: "two" };
+  expect(bridge(other)).toBe(other);
+  expect(bridge(message)).not.toBe(message);
+  expect(bridge(message)).toBe(message);
 });
